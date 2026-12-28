@@ -20,16 +20,16 @@ CPU-bound password hashing.
      Manager** — those need Front Door **Premium** (~$330/month base vs ~$35 for Standard). Upgrade to
      Premium only if managed/bot rules are required; otherwise use Standard custom rules;
    - single origin group pointing at the Container App FQDN.
-2. **Azure Managed Redis**:
+2. **Azure Managed Redis** (**planned** app wiring — the starter API does not use Redis yet; off by default in dev):
    - sessions, hot reads (`cache-aside`, short TTL), idempotency keys and rate-limit counters;
    - protects the database from read storms.
-3. **Azure Service Bus queue** (`signup-emails`):
+3. **Azure Service Bus queue** (`signup-emails`) — queue defined in Bicep; producer and consumer code **planned**:
    - signup handler writes user row + enqueues welcome email, returns 201 immediately;
    - a queue consumer processes emails with retries — no SMTP latency in the request path.
 4. **Application side**:
-   - idempotency key on signup (Redis `SETNX`, 24 h TTL);
+   - idempotency key on signup (Redis `SETNX`, 24 h TTL) — **planned**; the starter API has an in-memory `Idempotency-Key` map only;
    - password hashing cost tuned so the autoscaler can keep up (revisit bcrypt cost vs CPU);
-   - circuit breaker + retry with jitter for DB and Redis calls.
+   - circuit breaker + retry with jitter for DB and Redis calls (**planned** — not in the app yet).
 
 ## Consequences
 

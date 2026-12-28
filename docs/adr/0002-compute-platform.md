@@ -14,8 +14,8 @@ without a cluster team to operate.
 - **Dev:** `minReplicas = 0` (scale to zero), `maxReplicas = 3`, 0.25 vCPU / 0.5 GiB.
 - **Prod:** `minReplicas = 2` (pre-warmed — cold starts hurt the first minutes of virality),
   `maxReplicas = 30`.
-- Autoscale rules: **HTTP concurrent requests** (KEDA `http` scaler) + **CPU utilisation 70%**.
-- The app is stateless: sessions in Redis, uploads in Blob Storage, slow work on Service Bus.
+- Autoscale rules: **HTTP concurrent requests** (KEDA `http` scaler) + **CPU utilisation, custom type `cpu`, 70%** — the CPU rule is only added when `minReplicas > 0` (prod); dev is HTTP-only because a CPU rule cannot scale from zero.
+- The app is stateless (design): sessions in Redis, uploads in Blob Storage (**planned** — not in the Bicep yet), slow work on Service Bus (queue defined; consumer **planned**).
 
 ## Consequences
 

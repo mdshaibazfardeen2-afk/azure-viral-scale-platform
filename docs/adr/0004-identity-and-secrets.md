@@ -13,13 +13,13 @@ data stores it does not need.
    principal client secret is ever stored. The app registration trusts the GitHub issuer for
    `repo:<owner>/<repo>:ref:refs/heads/main`; the three IDs live in repository **variables**.
 2. **App → Azure: User-Assigned Managed Identity** (`identity.bicep`). The Container App runs under this
-   identity; access to Azure SQL / Storage / Key Vault is granted by RBAC/data roles — no passwords in
-   environment variables.
+   identity; RBAC/data-role access to Azure SQL / Storage / Key Vault is **planned** (not in the Bicep yet;
+   Key Vault is not deployed yet) — no passwords in environment variables.
 3. **Least privilege**: Contributor only on the target resource group for the deployment identity
    (not subscription owner); the app identity gets only the data-plane roles it needs.
-4. **Blast-radius containment** (challenge 4): Container Apps environment in the VNet; data stores reachable
-   only via Private Endpoints (or firewall); Key Vault for anything that must be a secret; audit via
-   Activity Log + App Insights.
+4. **Blast-radius containment** (challenge 4 — **planned**): Container Apps environment in the VNet (defined
+   in Bicep); data stores reachable via Private Endpoints (pe-subnet exists; no endpoint resources yet); Key
+   Vault (not deployed yet); audit via Activity Log + App Insights.
 
 ## Consequences
 

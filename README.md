@@ -48,7 +48,7 @@ This repository is the delivery of the **Azure Cloud Engineering Challenge** (se
                          │
              ┌───────────▼──────────────────────────────┐
              │ Azure Monitor + Application Insights     │
-             │ + Log Analytics (alerts, p95/p99, traces)│
+             │ + Log Analytics (traces; alerts planned) │
              └───────────────────────────────────────────┘
    Identity: User-Assigned Managed Identity + GitHub OIDC (no credentials in code; the SQL admin password is a GitHub secret)
 ```
@@ -102,9 +102,9 @@ self-inflicted DoS, origin egress explodes.
 | Compute | Container App, min 0 / max 3, HTTP autoscale | min 2 / max 30, KEDA HTTP + CPU rules, pre-warmed replicas |
 | Edge | Front Door Standard: endpoint, origin `/health` probe, CDN caching of static assets | *(Planned)* WAF custom rules + per-IP rate limiting; managed rule sets / bot protection need Front Door Premium |
 | Cache | Azure Managed Redis off by default in dev (`deployRedis = false`; enable Balanced_B0 if the app needs a cache) | Azure Managed Redis Balanced_B1+ with high availability, cache-aside, rate-limit counters |
-| Database | Azure SQL Basic | General Purpose; read replica **planned** (not in the Bicep yet); connection pooling, retry + jitter, circuit breaker |
-| Writes | synchronous | queue-backed (Service Bus) for welcome emails and non-critical writes |
-| Cost | scale-to-zero, budget alerts | anomaly detection + hard spend cap / degradation mode |
+| Database | Azure SQL Basic | General Purpose; read replica, connection pooling, retry + jitter, circuit breaker — all **planned** (not in the Bicep/app yet) |
+| Writes | synchronous | Service Bus queue `signup-emails` defined in Bicep; queue-backed writes + consumer **planned** (not in the app yet) |
+| Cost | scale-to-zero (in Bicep); budget alerts **planned** | anomaly detection + hard spend cap / degradation mode — **planned** (not in the Bicep yet) |
 
 ---
 

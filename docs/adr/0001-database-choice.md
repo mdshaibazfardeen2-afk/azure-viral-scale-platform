@@ -11,19 +11,19 @@ likely bottleneck: connection exhaustion and read saturation are the classic fai
 
 - **Azure SQL Database** is the primary transactional store.
 - Reads go through **Azure Managed Redis** first (cache-aside); the database sees writes and cache misses.
-- In prod, read-heavy queries can use a **read replica** (planned — not in the Bicep yet); retries use exponential backoff with jitter and a
-  circuit breaker.
+- In prod, read-heavy queries can use a **read replica** (planned — not in the Bicep yet); retries with exponential backoff + jitter and a
+  circuit breaker are **planned** (not in the app yet).
 - High-volume, non-critical data (signup welcome emails, analytics events) is **queued** on Service Bus and
-  written asynchronously, not in the request path.
+  written asynchronously, not in the request path (queue defined in Bicep; producer/consumer **planned**).
 - Document/event shapes with no relational join requirements could later move to **Cosmos DB / Table Storage**
   — this is the escape hatch, not the starting point.
 
 ## Consequences
 
-- Connection pooling is mandatory: cap the pool per instance, use a warm pool, and size Container Apps
+- Connection pooling is mandatory (**planned** — not in the app yet): cap the pool per instance, use a warm pool, and size Container Apps
   replicas × pool ≤ database connection limit.
 - Relational schema changes need migrations.
-- Serverless tier for dev = near-zero idle cost; scale up only in prod.
+- Dev uses the Basic tier (not serverless); scale up to General Purpose only in prod.
 
 ## Alternatives considered
 

@@ -37,15 +37,15 @@
 | Container Apps | near-linear with traffic (per replica) | biggest variable cost; bounded by `maxReplicas` |
 | Front Door cache | sub-linear (edge cache absorbs repeats) | cheaper than serving the same bytes from the origin |
 | Redis | fixed size until it needs an SKU step | protects the DB more than it costs |
-| SQL | step-change by SKU, then read replica (planned) | connection pooling keeps the SKU lower for longer |
+| SQL | step-change by SKU, then read replica (planned) | connection pooling (planned) keeps the SKU lower for longer |
 | Service Bus | linear but tiny | absorbs bursts without compute cost |
 
 ## FinOps controls
 
-- **Budget alert** on the resource group (e.g. 50% / 80% / 100% of monthly budget) + Action Group email.
+- **Budget alert** on the resource group (e.g. 50% / 80% / 100% of monthly budget) + Action Group email — **planned**, not in the Bicep yet.
 - **Hard guardrails**: `maxReplicas` cap on Container Apps; SQL low SKU (Basic) in dev;
-  Managed Redis is off by default in dev (`deployRedis = false`; enable Balanced_B0 with high availability off only if the app needs a cache); deployment stops if cost forecast exceeds the cap.
-- **Degradation mode**: if the cost threshold is hit, turn off non-essential jobs (analytics, exports) and
+  Managed Redis is off by default in dev (`deployRedis = false`; enable Balanced_B0 with high availability off only if the app needs a cache). The cost-forecast stop is **planned**, not in the Bicep/workflow yet.
+- **Degradation mode** (**planned** — not in the Bicep yet): if the cost threshold is hit, turn off non-essential jobs (analytics, exports) and
   serve a cached read-only home page.
 - **Spot / reservations**: reserved instances for a steady prod baseline once traffic is known; spot is not
   suitable for the primary API.
