@@ -7,7 +7,7 @@ flowchart LR
   U[Users] -->|HTTPS| AFD[Azure Front Door<br/>WAF + CDN + rate limit]
   AFD --> CA[Azure Container Apps<br/>API · autoscale HTTP + CPU]
   CA --> SQL[(Azure SQL<br/>primary + read replica)]
-  CA --> REDIS[(Azure Cache for Redis)]
+  CA --> REDIS[(Azure Managed Redis)]
   CA --> SB[[Azure Service Bus<br/>signup-emails queue]]
   CA --> MI[User-Assigned<br/>Managed Identity]
   CA --> AI[Application Insights]
@@ -23,7 +23,7 @@ flowchart LR
 | Azure Front Door (Standard) | 1 endpoint / route | + WAF policy, rate limiting, caching rules | absorbs bots at the edge, global TLS, CDN |
 | Azure Container Apps | min 0 / max 3, 0.25 vCPU | min 2 / max 30, HTTP concurrency + CPU rules | scale-to-zero cheap baseline, fast scale-out on spike |
 | Azure SQL | Basic / S0 | General Purpose + read replica | relational integrity, read scale-out for read-heavy paths |
-| Azure Cache for Redis | Basic C0 | Standard C1 | sessions, hot reads (cache-aside), rate-limit counters |
+| Azure Managed Redis | **Off by default** in dev (`deployRedis = false`) — enable Balanced_B0 (high availability off, dev/test only) if the app needs a cache | Balanced_B1 with high availability (two nodes) | sessions, hot reads (cache-aside), rate-limit counters |
 | Azure Service Bus | Basic namespace + queue | Standard namespace | decouples slow work (welcome emails, events) from the request path |
 | Log Analytics + App Insights | 30-day retention | + alerts, dashboards | distributed tracing, p95/p99 alerts, error budget |
 | Managed Identity | user-assigned | same | app → SQL/Redis/Key Vault without passwords |

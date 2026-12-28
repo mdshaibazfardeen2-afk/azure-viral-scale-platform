@@ -2,10 +2,21 @@
 
 **Author:** Md Shaibaz Fardeen — GitHub [@mdshaibazfardeen2-afk](https://github.com/mdshaibazfardeen2-afk)
 
-A full-stack application (frontend + backend + database) deployed to **Microsoft Azure** with
-Infrastructure-as-Code, GitHub Actions CI/CD (OIDC — no stored secrets), observability, load testing and
-chaos-engineering runbooks. It starts at the **cheapest baseline** that serves ~10,000 users and answers one
-question:
+## Current status
+
+| Area | Status |
+|---|---|
+| Infrastructure code (Bicep) | ✅ Compiles — all modules and both `.bicepparam` files validated |
+| Starter API (`app/backend/`) | ✅ Runs locally — `/health`, `/api/signup` (with idempotency) and `/api/login` smoke-tested |
+| Azure deployment | ⏳ **Not yet deployed** — no Azure resources exist; `deploy.yml` only runs when started manually |
+| Load tests | ⏳ Pending — k6 script ready, no results recorded yet (`load-tests/results/` — TODO: Fardeen to fill) |
+| Evidence (screenshots, chaos drill) | ⏳ Pending — TODO: Fardeen to fill (`docs/evidence/`) |
+| Full-stack app (frontend + real backend + database) | ⏳ To be added — the repo currently has a starter backend API only |
+
+A full-stack application (frontend + backend + database) **designed to deploy to Microsoft Azure**, with
+Infrastructure-as-Code (Bicep), GitHub Actions CI/CD (OIDC — no stored secrets), observability, load testing
+and chaos-engineering runbooks. It is designed to start at the **cheapest baseline** that serves ~10,000
+users and answers one question:
 
 > **The site goes viral — 10 million users in minutes. What breaks, what scales, what degrades, and how fast
 > does it recover?**
@@ -30,8 +41,8 @@ This repository is the delivery of the **Azure Cloud Engineering Challenge** (se
                  └───────┬──────────────────┬──────────────────┬────────────────┘
                          │                  │                  │
              ┌───────────▼──────┐  ┌────────▼────────┐  ┌──────▼──────────────┐
-             │ Azure SQL        │  │ Azure Cache     │  │ Azure Service Bus   │
-             │ (primary + read  │  │ for Redis       │  │ (queue: signup-     │
+             │ Azure SQL        │  │ Azure Managed   │  │ Azure Service Bus   │
+             │ (primary + read  │  │ Redis           │  │ (queue: signup-     │
              │  replica in prod)│  │ sessions/limits │  │  emails, events)    │
              └──────────────────┘  └─────────────────┘  └─────────────────────┘
                          │
@@ -52,7 +63,7 @@ Decisions: [`docs/adr/`](docs/adr/) · Cost: [`docs/cost-report.md`](docs/cost-r
 ```
 azure-viral-scale-platform/
 ├── README.md                     ← you are here
-├── app/                          ← full-stack app (frontend + backend + DB schema)
+├── app/                          ← app code — starter backend API only (add your frontend + database)
 │   └── backend/                  ← starter Node.js API (swap in your own app)
 ├── infra/
 │   └── bicep/
@@ -78,7 +89,7 @@ azure-viral-scale-platform/
 ## The scenario
 
 **Baseline (month 0):** 10,000 sign-ups/logins — cheapest viable resources (`dev.bicepparam`):
-scale-to-zero Container App, Basic Redis, Basic/S0 Azure SQL, Front Door, Log Analytics.
+scale-to-zero Container App, Azure Managed Redis off by default (`deployRedis = false`; enable Balanced_B0 if the app needs a cache), Basic/S0 Azure SQL, Front Door, Log Analytics.
 
 **The viral moment:** traffic jumps from 10k → 10M users in minutes. Naive single-VM / Basic App Service
 deployments collapse: CPU saturates, SQL connection pools exhaust, bcrypt/Argon2 signup storms become a
@@ -90,7 +101,7 @@ self-inflicted DoS, origin egress explodes.
 |---|---|---|
 | Compute | Container App, min 0 / max 3, HTTP autoscale | min 2 / max 30, KEDA HTTP + CPU rules, pre-warmed replicas |
 | Edge | Front Door + CDN caching of static assets | WAF bot rules + per-IP rate limiting absorb bot traffic |
-| Cache | Basic Redis for sessions + hot reads | Standard/Premium Redis, cache-aside, rate-limit counters |
+| Cache | Azure Managed Redis off by default in dev (`deployRedis = false`; enable Balanced_B0 if the app needs a cache) | Azure Managed Redis Balanced_B1+ with high availability, cache-aside, rate-limit counters |
 | Database | Azure SQL Basic/S0 | General Purpose + read replica, connection pooling, retry + jitter, circuit breaker |
 | Writes | synchronous | queue-backed (Service Bus) for welcome emails and non-critical writes |
 | Cost | scale-to-zero, budget alerts | anomaly detection + hard spend cap / degradation mode |
@@ -124,9 +135,11 @@ az deployment group create -g rg-viral-dev \
   --template-file infra/bicep/main.bicep \
   --parameters infra/bicep/environments/dev.bicepparam
 
-# 3. Run the viral-spike load test against the deployed URL
+# 3. Run the viral-spike load test against your Front Door URL (after step 2)
 k6 run load-tests/k6-viral-spike.js -e BASE_URL=https://<your-frontdoor-endpoint>
 ```
+
+Redis is off in dev by default (`deployRedis = false` in `dev.bicepparam`); set `deployRedis = true` if your app needs a cache (Balanced_B0).
 
 GitHub Actions (OIDC) deployment setup: [`docs/deployment.md`](docs/deployment.md).
 

@@ -30,8 +30,11 @@ param containerCpu string = '0.25'
 param containerMemory string = '0.5Gi'
 param minReplicas int = 0
 param maxReplicas int = 3
-param redisSkuName string = 'Basic'
-param redisCapacity int = 0
+
+@description('Deploy Azure Managed Redis. Set to false in dev to save cost - the starter API does not use Redis.')
+param deployRedis bool = true
+param redisSkuName string = 'Balanced_B0'
+param redisHighAvailability bool = false
 param sqlSkuName string = 'Basic'
 param sqlSkuTier string = 'Basic'
 
@@ -81,15 +84,15 @@ module network 'modules/network.bicep' = {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cache: Azure Cache for Redis (sessions, hot reads, rate-limit counters)
+// Cache: Azure Managed Redis (sessions, hot reads, rate-limit counters)
 // ---------------------------------------------------------------------------------------------
-module cache 'modules/cache.bicep' = {
+module cache 'modules/cache.bicep' = if (deployRedis) {
   name: 'cache'
   params: {
     name: '${baseName}-redis'
     location: location
     skuName: redisSkuName
-    capacity: redisCapacity
+    highAvailability: redisHighAvailability
     tags: tags
   }
 }
@@ -140,8 +143,10 @@ module compute 'modules/compute.bicep' = {
     acaSubnetId: network.outputs.acaSubnetId
     appInsightsConnectionString: observability.outputs.appInsightsConnectionString
     identityId: identity.outputs.id
-    redisHostName: cache.outputs.hostName
-    redisSslPort: cache.outputs.sslPort
+    #disable-next-line BCP318 // conditional module: only accessed when deployRedis is true
+    redisHostName: deployRedis ? cache.outputs.hostName : ''
+    #disable-next-line BCP318
+    redisSslPort: deployRedis ? cache.outputs.sslPort : 0
     sqlServerFqdn: database.outputs.serverFqdn
     sqlDatabaseName: database.outputs.databaseName
     serviceBusNamespace: messaging.outputs.namespaceName
@@ -170,7 +175,8 @@ output frontDoorEndpointHostName string = frontdoor.outputs.endpointHostName
 output containerAppFqdn string = compute.outputs.containerAppFqdn
 output sqlServerFqdn string = database.outputs.serverFqdn
 output sqlDatabaseName string = database.outputs.databaseName
-output redisHostName string = cache.outputs.hostName
+#disable-next-line BCP318 // conditional module: only accessed when deployRedis is true
+output redisHostName string = deployRedis ? cache.outputs.hostName : ''
 output appInsightsName string = observability.outputs.appInsightsName
 output managedIdentityClientId string = identity.outputs.clientId
 output serviceBusNamespace string = messaging.outputs.namespaceName

@@ -1,8 +1,7 @@
 name: deploy
 
 on:
-  push:
-    branches: [main]
+  # Manual only until Azure OIDC is configured (see docs/deployment.md). validate.yml still runs on push.
   workflow_dispatch:
     inputs:
       environment:

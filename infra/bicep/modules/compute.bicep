@@ -89,25 +89,41 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: minReplicas
         maxReplicas: maxReplicas
-        rules: [
-          {
-            name: 'http-scale'
-            http: {
-              metadata: {
-                concurrentRequests: '100'
+        // A CPU utilisation rule (custom type 'cpu') cannot scale from zero: the platform needs a
+        // running replica to measure it, so it always keeps at least one replica when minReplicas is 0.
+        // dev (minReplicas 0)  -> HTTP rule only (scales to zero from incoming requests)
+        // prod (minReplicas>0) -> HTTP rule + CPU utilisation rule (custom type 'cpu', 70 %)
+        rules: minReplicas > 0
+          ? [
+              {
+                name: 'http-scale'
+                http: {
+                  metadata: {
+                    concurrentRequests: '100'
+                  }
+                }
               }
-            }
-          }
-          {
-            name: 'cpu-scale'
-            cpu: {
-              metadata: {
-                type: 'Utilization'
-                value: '70'
+              {
+                name: 'cpu-scale'
+                custom: {
+                  type: 'cpu'
+                  metadata: {
+                    type: 'Utilization'
+                    value: '70'
+                  }
+                }
               }
-            }
-          }
-        ]
+            ]
+          : [
+              {
+                name: 'http-scale'
+                http: {
+                  metadata: {
+                    concurrentRequests: '100'
+                  }
+                }
+              }
+            ]
       }
     }
   }

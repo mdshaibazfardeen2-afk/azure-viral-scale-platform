@@ -9,8 +9,12 @@ param containerCpu = '0.25'
 param containerMemory = '0.5Gi'
 param minReplicas = 0
 param maxReplicas = 3
-param redisSkuName = 'Basic'
-param redisCapacity = 0
+// Azure Managed Redis is OFF by default in dev (deployRedis = false) - the starter API does not use Redis.
+// When the app needs a cache, set deployRedis = true: Balanced_B0 is the smallest/cheapest SKU (0.5 GB),
+// no HA (dev/test only), ~$13/month.
+param deployRedis = false
+param redisSkuName = 'Balanced_B0'
+param redisHighAvailability = false
 param sqlSkuName = 'Basic'
 param sqlSkuTier = 'Basic'
 param sqlAdminLogin = 'viraladmin'

@@ -15,7 +15,7 @@ CPU-bound password hashing.
    - **WAF managed rules** + **rate limiting** per IP on `/api/login` and `/api/signup` (bot/credential
      stuffing);
    - single origin group pointing at the Container App FQDN.
-2. **Azure Cache for Redis**:
+2. **Azure Managed Redis**:
    - sessions, hot reads (`cache-aside`, short TTL), idempotency keys and rate-limit counters;
    - protects the database from read storms.
 3. **Azure Service Bus queue** (`signup-emails`):
@@ -31,7 +31,7 @@ CPU-bound password hashing.
 - Origin sees only cache misses, writes and dynamic API calls.
 - WAF rate limiting can reject legitimate bursts too — thresholds are a tunable parameter, documented in the
   runbook.
-- Redis becomes important: use Standard/Premium in prod (SLA + replica) — Basic has no SLA.
+- Redis becomes important: enable high availability (two nodes) in prod for the SLA and replication. In dev Redis is **off by default** (`deployRedis = false`); enable a single non-HA Balanced_B0 instance (no SLA) when the app needs a cache.
 - Cache-aside means stale reads up to TTL — acceptable for profiles, not for auth state.
 
 ## Alternatives considered

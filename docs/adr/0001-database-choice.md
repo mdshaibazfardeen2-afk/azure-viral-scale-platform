@@ -10,7 +10,7 @@ likely bottleneck: connection exhaustion and read saturation are the classic fai
 ## Decision
 
 - **Azure SQL Database** is the primary transactional store.
-- Reads go through **Azure Cache for Redis** first (cache-aside); the database sees writes and cache misses.
+- Reads go through **Azure Managed Redis** first (cache-aside); the database sees writes and cache misses.
 - In prod, read-heavy queries can use a **read replica**; retries use exponential backoff with jitter and a
   circuit breaker.
 - High-volume, non-critical data (signup welcome emails, analytics events) is **queued** on Service Bus and

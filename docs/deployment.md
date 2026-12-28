@@ -22,7 +22,7 @@ az deployment group create \
 ```
 
 The template creates: Log Analytics + App Insights, managed identity, VNet + subnet, service bus queue,
-Redis, Azure SQL server + database, Container Apps environment + app, Front Door profile/endpoint/origin/route.
+Azure SQL server + database, Container Apps environment + app, Front Door profile/endpoint/origin/route - plus Azure Managed Redis **only when `deployRedis = true`** (off by default in dev; Balanced_B0 when enabled).
 Outputs (`az deployment group show -g rg-viral-dev -n main --query properties.outputs`) give the Front Door
 endpoint URL and the Container App FQDN.
 
@@ -75,7 +75,7 @@ Add **one secret** for the SQL admin password used by the deployment:
 
 Copy `environments/dev.bicepparam` → `prod.bicepparam` (already included) and deploy to `rg-viral-prod`
 with a GitHub **environment** named `prod` requiring reviewers. The prod parameters file changes:
-`minReplicas = 2`, `maxReplicas = 30`, Redis Standard, SQL higher SKU, Container Apps CPU/memory per replica.
+`minReplicas = 2`, `maxReplicas = 30`, Azure Managed Redis Balanced_B1 with high availability, SQL higher SKU, Container Apps CPU/memory per replica.
 
 ## 6. Never commit
 
