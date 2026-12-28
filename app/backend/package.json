@@ -1,0 +1,16 @@
+{
+  "name": "viral-api-starter",
+  "version": "1.0.0",
+  "description": "Starter API for the Azure Viral-Scale Platform (replace with your own app)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

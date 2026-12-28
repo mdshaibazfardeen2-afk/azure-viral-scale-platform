@@ -1,0 +1,49 @@
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      container_app:
+        description: Container App name (e.g. viral-dev-api)
+        required: true
+        type: string
+      revision:
+        description: Revision name to send 100% of traffic to (the last good revision)
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back Container App traffic
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: List revisions
+        run: |
+          az containerapp revision list -g "$AZURE_RESOURCE_GROUP" -n "${{ inputs.container_app }}" \
+            --query "[].{Name:name, Active:properties.active, Traffic:properties.trafficWeight, Created:properties.createdTime}" -o table
+
+      - name: Shift 100% of traffic to the good revision
+        run: |
+          az containerapp ingress traffic set -g "$AZURE_RESOURCE_GROUP" -n "${{ inputs.container_app }}" \
+            --revision-weight "${{ inputs.revision }}=100"
+
+      - name: Verify traffic split
+        run: |
+          az containerapp revision list -g "$AZURE_RESOURCE_GROUP" -n "${{ inputs.container_app }}" \
+            --query "[].{Name:name, Active:properties.active, Traffic:properties.trafficWeight}" -o table

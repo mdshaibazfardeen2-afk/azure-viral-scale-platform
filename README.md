@@ -1,0 +1,152 @@
+# Azure Viral-Scale Platform — Azure Cloud Engineering Capstone
+
+**Author:** Md Shaibaz Fardeen — GitHub [@mdshaibazfardeen2-afk](https://github.com/mdshaibazfardeen2-afk)
+
+A full-stack application (frontend + backend + database) deployed to **Microsoft Azure** with
+Infrastructure-as-Code, GitHub Actions CI/CD (OIDC — no stored secrets), observability, load testing and
+chaos-engineering runbooks. It starts at the **cheapest baseline** that serves ~10,000 users and answers one
+question:
+
+> **The site goes viral — 10 million users in minutes. What breaks, what scales, what degrades, and how fast
+> does it recover?**
+
+This repository is the delivery of the **Azure Cloud Engineering Challenge** (see
+[`docs/challenge-brief.md`](docs/challenge-brief.md)).
+
+---
+
+## Architecture
+
+```
+                 ┌──────────────────────────────────────────────────────────────┐
+ Users ──HTTPS──▶│  Azure Front Door (Standard/Premium)                         │
+                 │   • global edge + static asset caching                       │
+                 │   • WAF managed rules + rate limiting                        │
+                 └──────────────────────────┬───────────────────────────────────┘
+                                            │ origin
+                 ┌──────────────────────────▼───────────────────────────────────┐
+                 │  Azure Container Apps (stateless API, HTTP + CPU autoscale) │
+                 │   • min replicas 0 (dev) / 2 (prod)   • up to N replicas     │
+                 └───────┬──────────────────┬──────────────────┬────────────────┘
+                         │                  │                  │
+             ┌───────────▼──────┐  ┌────────▼────────┐  ┌──────▼──────────────┐
+             │ Azure SQL        │  │ Azure Cache     │  │ Azure Service Bus   │
+             │ (primary + read  │  │ for Redis       │  │ (queue: signup-     │
+             │  replica in prod)│  │ sessions/limits │  │  emails, events)    │
+             └──────────────────┘  └─────────────────┘  └─────────────────────┘
+                         │
+             ┌───────────▼──────────────────────────────┐
+             │ Azure Monitor + Application Insights     │
+             │ + Log Analytics (alerts, p95/p99, traces)│
+             └───────────────────────────────────────────┘
+   Identity: User-Assigned Managed Identity + GitHub OIDC (no passwords or keys in code)
+```
+
+More detail: [`docs/architecture.md`](docs/architecture.md) ·
+Decisions: [`docs/adr/`](docs/adr/) · Cost: [`docs/cost-report.md`](docs/cost-report.md)
+
+---
+
+## Repository layout
+
+```
+azure-viral-scale-platform/
+├── README.md                     ← you are here
+├── app/                          ← full-stack app (frontend + backend + DB schema)
+│   └── backend/                  ← starter Node.js API (swap in your own app)
+├── infra/
+│   └── bicep/
+│       ├── main.bicep            ← composition (resource group scope)
+│       ├── modules/              ← network, identity, observability, cache, database, messaging, compute, frontdoor
+│       └── environments/         ← dev.bicepparam (cheap) / prod.bicepparam (scaled)
+├── .github/workflows/            ← validate.yml, deploy.yml (OIDC), rollback.yml
+├── load-tests/                   ← k6 script: baseline → viral spike
+├── runbooks/                     ← incident playbooks (5 challenges)
+├── docs/
+│   ├── challenge-brief.md        ← the 2-week assignment brief
+│   ├── architecture.md
+│   ├── cost-report.md            ← baseline vs spike projections
+│   ├── deployment.md             ← OIDC + Azure setup
+│   ├── grading-rubric.md
+│   ├── adr/                      ← Architecture Decision Records
+│   └── challenges/               ← the 5 challenge specs
+└── .gitignore
+```
+
+---
+
+## The scenario
+
+**Baseline (month 0):** 10,000 sign-ups/logins — cheapest viable resources (`dev.bicepparam`):
+scale-to-zero Container App, Basic Redis, Basic/S0 Azure SQL, Front Door, Log Analytics.
+
+**The viral moment:** traffic jumps from 10k → 10M users in minutes. Naive single-VM / Basic App Service
+deployments collapse: CPU saturates, SQL connection pools exhaust, bcrypt/Argon2 signup storms become a
+self-inflicted DoS, origin egress explodes.
+
+**What this platform does (and what you must prove with load tests and chaos drills):**
+
+| Layer | Baseline | During spike |
+|---|---|---|
+| Compute | Container App, min 0 / max 3, HTTP autoscale | min 2 / max 30, KEDA HTTP + CPU rules, pre-warmed replicas |
+| Edge | Front Door + CDN caching of static assets | WAF bot rules + per-IP rate limiting absorb bot traffic |
+| Cache | Basic Redis for sessions + hot reads | Standard/Premium Redis, cache-aside, rate-limit counters |
+| Database | Azure SQL Basic/S0 | General Purpose + read replica, connection pooling, retry + jitter, circuit breaker |
+| Writes | synchronous | queue-backed (Service Bus) for welcome emails and non-critical writes |
+| Cost | scale-to-zero, budget alerts | anomaly detection + hard spend cap / degradation mode |
+
+---
+
+## The five challenges
+
+Each challenge needs: a **config/code artifact**, a **failure test**, and a **runbook write-up**.
+
+| # | Challenge | Brief | Runbook |
+|---|---|---|---|
+| 1 | Auth & signup stampede | [challenges/01](docs/challenges/01-auth-signup-stampede.md) | [runbooks/01](runbooks/01-auth-signup-stampede.md) |
+| 2 | Database failover & split-brain protection | [challenges/02](docs/challenges/02-database-failover.md) | [runbooks/02](runbooks/02-database-failover.md) |
+| 3 | Zero-downtime bad deploy | [challenges/03](docs/challenges/03-bad-deploy-rollback.md) | [runbooks/03](runbooks/03-bad-deploy-rollback.md) |
+| 4 | Secret leak & blast-radius containment | [challenges/04](docs/challenges/04-secret-leak-containment.md) | [runbooks/04](runbooks/04-secret-leak-containment.md) |
+| 5 | Observability under blindness | [challenges/05](docs/challenges/05-observability.md) | [runbooks/05](runbooks/05-observability.md) |
+
+---
+
+## Quick start
+
+```bash
+# 1. Prerequisites: Azure CLI + Bicep, Node 20+, k6
+az bicep install
+
+# 2. Deploy the cheap baseline (dev)
+az group create -n rg-viral-dev -l uksouth
+export SQL_ADMIN_PASSWORD='<strong-password>'
+az deployment group create -g rg-viral-dev \
+  --template-file infra/bicep/main.bicep \
+  --parameters infra/bicep/environments/dev.bicepparam
+
+# 3. Run the viral-spike load test against the deployed URL
+k6 run load-tests/k6-viral-spike.js -e BASE_URL=https://<your-frontdoor-endpoint>
+```
+
+GitHub Actions (OIDC) deployment setup: [`docs/deployment.md`](docs/deployment.md).
+
+---
+
+## Rules / non-negotiables
+
+- **No secrets in the repo** — connection strings, SAS tokens and service principal secrets never get
+  committed. GitHub Actions uses **OIDC federation**; the app uses **Managed Identity**. Parameter files use
+  `readEnvironmentVariable()` (see `environments/*.bicepparam`).
+- **Everything is Infrastructure-as-Code** — the portal is for reading, not clicking.
+- **Honest RPO/RTO numbers** — state them where you claim resilience (see `docs/adr/`).
+- **Cost numbers are estimates** — replace with Azure Pricing Calculator figures for your region before
+  quoting them.
+- **Evidence matters** — load-test output, chaos-drill logs and screenshots live in the repo (size them down).
+
+## Grading rubric
+
+See [`docs/grading-rubric.md`](docs/grading-rubric.md) (Pass / Strong Hire criteria).
+
+---
+
+*MIT Licence — © 2026 Md Shaibaz Fardeen*

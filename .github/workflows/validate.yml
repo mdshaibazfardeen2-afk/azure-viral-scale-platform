@@ -1,0 +1,46 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bicep:
+    name: Bicep build
+    runs-on: ubuntu-latest
+    env:
+      SQL_ADMIN_PASSWORD: validate-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Compile all Bicep files
+        run: |
+          set -e
+          for f in infra/bicep/main.bicep infra/bicep/modules/*.bicep; do
+            echo "== $f"
+            az bicep build --file "$f" --stdout > /dev/null
+          done
+          echo "== environments/dev.bicepparam"
+          az bicep build-params --file infra/bicep/environments/dev.bicepparam --stdout > /dev/null
+          echo "== environments/prod.bicepparam"
+          az bicep build-params --file infra/bicep/environments/prod.bicepparam --stdout > /dev/null
+
+  app:
+    name: Starter API syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: node --check
+        run: node --check app/backend/server.js

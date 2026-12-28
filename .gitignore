@@ -1,0 +1,25 @@
+# --- secrets: never commit ---
+*.pfx
+*.pem
+*.key
+*.cred
+.env
+.env.*
+!.env.example
+
+# --- dependencies / build output ---
+node_modules/
+dist/
+build/
+coverage/
+
+# --- logs / local state ---
+*.log
+.azure/
+*.bicepparam.local
+
+# --- editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
