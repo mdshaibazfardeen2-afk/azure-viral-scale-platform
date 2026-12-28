@@ -10,10 +10,15 @@ CPU-bound password hashing.
 
 ## Decision
 
-1. **Azure Front Door (Standard)** in front of everything:
+1. **Azure Front Door (Standard)** in front of everything — deployed as: profile, endpoint, origin group
+   with `/health` probe and route (no WAF policy attached yet):
    - global TLS + edge caching of static assets (long `max-age`, versioned filenames);
-   - **WAF managed rules** + **rate limiting** per IP on `/api/login` and `/api/signup` (bot/credential
-     stuffing);
+   - **planned:** a WAF policy with **custom rules** — per-IP rate limiting on `/api/login` and
+     `/api/signup` (credential stuffing). Custom rules, including rate limiting, are supported on
+     Front Door **Standard**;
+   - **not available on Standard:** WAF **managed rule sets** (`Microsoft_DefaultRuleSet`) and **Bot
+     Manager** — those need Front Door **Premium** (~$330/month base vs ~$35 for Standard). Upgrade to
+     Premium only if managed/bot rules are required; otherwise use Standard custom rules;
    - single origin group pointing at the Container App FQDN.
 2. **Azure Managed Redis**:
    - sessions, hot reads (`cache-aside`, short TTL), idempotency keys and rate-limit counters;
@@ -38,6 +43,6 @@ CPU-bound password hashing.
 
 | Option | Why not |
 |---|---|
-| Azure API Management | Great for rate limits/keys, but adds cost/complexity; Front Door WAF covers the starter |
+| Azure API Management | Great for rate limits/keys, but adds cost/complexity; Front Door WAF custom rules cover the starter (managed rules need Premium) |
 | No cache, bigger DB | Scales vertically only, hits SKU ceiling and cost wall |
 | Client-side throttling only | Bots ignore it; server-side enforcement is required |

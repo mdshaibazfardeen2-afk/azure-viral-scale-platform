@@ -14,7 +14,7 @@
 | Full-stack app (frontend + real backend + database) | ⏳ To be added — the repo currently has a starter backend API only |
 
 A full-stack application (frontend + backend + database) **designed to deploy to Microsoft Azure**, with
-Infrastructure-as-Code (Bicep), GitHub Actions CI/CD (OIDC — no stored secrets), observability, load testing
+Infrastructure-as-Code (Bicep), GitHub Actions CI/CD (OIDC — no stored Azure credentials; the SQL admin password is a GitHub secret), observability, load testing
 and chaos-engineering runbooks. It is designed to start at the **cheapest baseline** that serves ~10,000
 users and answers one question:
 
@@ -30,9 +30,9 @@ This repository is the delivery of the **Azure Cloud Engineering Challenge** (se
 
 ```
                  ┌──────────────────────────────────────────────────────────────┐
- Users ──HTTPS──▶│  Azure Front Door (Standard/Premium)                         │
+ Users ──HTTPS──▶│  Azure Front Door (Standard) — WAF rules planned             │
                  │   • global edge + static asset caching                       │
-                 │   • WAF managed rules + rate limiting                        │
+                 │   • WAF: not deployed yet; managed/bot rules need Premium    │
                  └──────────────────────────┬───────────────────────────────────┘
                                             │ origin
                  ┌──────────────────────────▼───────────────────────────────────┐
@@ -42,15 +42,15 @@ This repository is the delivery of the **Azure Cloud Engineering Challenge** (se
                          │                  │                  │
              ┌───────────▼──────┐  ┌────────▼────────┐  ┌──────▼──────────────┐
              │ Azure SQL        │  │ Azure Managed   │  │ Azure Service Bus   │
-             │ (primary + read  │  │ Redis           │  │ (queue: signup-     │
-             │  replica in prod)│  │ sessions/limits │  │  emails, events)    │
+             │ (primary DB;     │  │ Redis           │  │ (queue: signup-     │
+             │  replica planned)│  │ sessions/limits │  │  emails, events)    │
              └──────────────────┘  └─────────────────┘  └─────────────────────┘
                          │
              ┌───────────▼──────────────────────────────┐
              │ Azure Monitor + Application Insights     │
              │ + Log Analytics (alerts, p95/p99, traces)│
              └───────────────────────────────────────────┘
-   Identity: User-Assigned Managed Identity + GitHub OIDC (no passwords or keys in code)
+   Identity: User-Assigned Managed Identity + GitHub OIDC (no credentials in code; the SQL admin password is a GitHub secret)
 ```
 
 More detail: [`docs/architecture.md`](docs/architecture.md) ·
@@ -100,9 +100,9 @@ self-inflicted DoS, origin egress explodes.
 | Layer | Baseline | During spike |
 |---|---|---|
 | Compute | Container App, min 0 / max 3, HTTP autoscale | min 2 / max 30, KEDA HTTP + CPU rules, pre-warmed replicas |
-| Edge | Front Door + CDN caching of static assets | WAF bot rules + per-IP rate limiting absorb bot traffic |
+| Edge | Front Door Standard: endpoint, origin `/health` probe, CDN caching of static assets | *(Planned)* WAF custom rules + per-IP rate limiting; managed rule sets / bot protection need Front Door Premium |
 | Cache | Azure Managed Redis off by default in dev (`deployRedis = false`; enable Balanced_B0 if the app needs a cache) | Azure Managed Redis Balanced_B1+ with high availability, cache-aside, rate-limit counters |
-| Database | Azure SQL Basic/S0 | General Purpose + read replica, connection pooling, retry + jitter, circuit breaker |
+| Database | Azure SQL Basic | General Purpose; read replica **planned** (not in the Bicep yet); connection pooling, retry + jitter, circuit breaker |
 | Writes | synchronous | queue-backed (Service Bus) for welcome emails and non-critical writes |
 | Cost | scale-to-zero, budget alerts | anomaly detection + hard spend cap / degradation mode |
 

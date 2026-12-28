@@ -1,4 +1,4 @@
-# Deployment — Azure + GitHub OIDC (no stored secrets)
+# Deployment — Azure + GitHub OIDC (no stored Azure credentials; the SQL admin password is a GitHub secret)
 
 ## 1. Prerequisites
 

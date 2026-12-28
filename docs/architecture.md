@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-  U[Users] -->|HTTPS| AFD[Azure Front Door<br/>WAF + CDN + rate limit]
+  U[Users] -->|HTTPS| AFD[Azure Front Door (Standard)<br/>CDN; WAF planned]
   AFD --> CA[Azure Container Apps<br/>API · autoscale HTTP + CPU]
-  CA --> SQL[(Azure SQL<br/>primary + read replica)]
+  CA --> SQL[(Azure SQL<br/>primary; read replica planned)]
   CA --> REDIS[(Azure Managed Redis)]
   CA --> SB[[Azure Service Bus<br/>signup-emails queue]]
   CA --> MI[User-Assigned<br/>Managed Identity]
@@ -20,9 +20,9 @@ flowchart LR
 
 | Component | Dev (cheap baseline) | Prod (viral-ready) | Why |
 |---|---|---|---|
-| Azure Front Door (Standard) | 1 endpoint / route | + WAF policy, rate limiting, caching rules | absorbs bots at the edge, global TLS, CDN |
+| Azure Front Door (Standard) | 1 endpoint / route, origin `/health` probe — **deployed**. No WAF policy attached yet (planned) | WAF custom rules + rate limiting (planned; Standard supports custom rules only — managed rule sets / Bot Manager need Premium) | global TLS, CDN |
 | Azure Container Apps | min 0 / max 3, 0.25 vCPU | min 2 / max 30, HTTP concurrency + CPU rules | scale-to-zero cheap baseline, fast scale-out on spike |
-| Azure SQL | Basic / S0 | General Purpose + read replica | relational integrity, read scale-out for read-heavy paths |
+| Azure SQL | Basic | General Purpose; read replica **planned** (not in the Bicep yet) | relational integrity, read scale-out for read-heavy paths |
 | Azure Managed Redis | **Off by default** in dev (`deployRedis = false`) — enable Balanced_B0 (high availability off, dev/test only) if the app needs a cache | Balanced_B1 with high availability (two nodes) | sessions, hot reads (cache-aside), rate-limit counters |
 | Azure Service Bus | Basic namespace + queue | Standard namespace | decouples slow work (welcome emails, events) from the request path |
 | Log Analytics + App Insights | 30-day retention | + alerts, dashboards | distributed tracing, p95/p99 alerts, error budget |
@@ -30,12 +30,13 @@ flowchart LR
 
 ## Request path during a spike
 
-1. **Front Door** absorbs and filters. Static assets are served from the edge cache; bot/abusive traffic is
-   blocked or rate-limited by WAF before it reaches the origin.
+1. **Front Door** terminates TLS and serves cached static assets from the edge. *(Planned)* a WAF policy
+   would rate-limit `/api/login` and `/api/signup` and block abusive traffic before it reaches the origin —
+   custom rules work on Front Door Standard; managed rule sets and Bot Manager need Premium.
 2. **Container Apps** scales horizontally on HTTP concurrency and CPU. Stateless API: sessions live in Redis,
    uploads in Blob Storage, slow work on Service Bus.
 3. **Database** gets only the queries it must serve: reads go to Redis first; read-heavy queries can use a
-   read replica; connection pool sizes are bounded and retries use exponential backoff with jitter.
+   read replica (planned); connection pool sizes are bounded and retries use exponential backoff with jitter.
 4. **Queue**: signup welcome emails and audit events are written to Service Bus and processed by a consumer,
    so a signup storm does not turn into synchronous SMTP latency.
 
@@ -43,7 +44,7 @@ flowchart LR
 
 | Failure | Control | Evidence |
 |---|---|---|
-| Signup storm (CPU from hashing) | WAF rate limit, queue backlog, autoscale | k6 spike output + App Insights |
+| Signup storm (CPU from hashing) | WAF rate limit (planned), queue backlog, autoscale | k6 spike output + App Insights |
 | SQL connection exhaustion | pool caps, retries with jitter, circuit breaker | runbook 02, test output |
 | Zone outage | SQL failover / read-only fallback mode | documented RPO/RTO (ADR) |
 | Bad deployment | revision traffic split → rollback workflow | `rollback.yml` run link |
