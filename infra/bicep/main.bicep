@@ -105,7 +105,7 @@ module database 'modules/database.bicep' = {
   params: {
     serverName: '${baseName}-sql-${shortHash}'
     databaseName: '${namePrefix}${environment}db'
-    location: location
+    location: 'northeurope'
     adminLogin: sqlAdminLogin
     adminPassword: sqlAdminPassword
     skuName: sqlSkuName
